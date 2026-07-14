@@ -1,0 +1,19 @@
+[package]
+name = "edge-cache-check"
+version = "1.0.0"
+edition = "2021"
+description = "Self-audit (authorized testing of your own assets only): is your CDN edge actually absorbing traffic, or does every request reach your origin?"
+license = "MIT"
+repository = "https://github.com/blackneuron-ai/edge-cache-check"
+readme = "README.md"
+
+[[bin]]
+name = "edge-cache-check"
+path = "src/main.rs"
+
+[dependencies]
+ureq = "2"
+
+[profile.release]
+opt-level = 3
+strip = true
