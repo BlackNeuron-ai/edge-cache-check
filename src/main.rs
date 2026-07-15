@@ -110,7 +110,7 @@ fn vendor(h: &Headers) -> Option<&'static str> {
 #[derive(Clone, Copy, PartialEq)]
 enum Class {
     Absorbed, // served from the edge cache - origin never saw it
-    Cacheable, // cacheable by its headers, but this fetch was a MISS (cold / low hit-rate)
+    Cacheable, // cacheable, but the origin was touched this fetch (a MISS, or a conditional revalidation)
     Origin,   // cannot be cached at the edge - every request reaches origin
 }
 
@@ -119,10 +119,17 @@ enum Class {
 fn classify(h: &Headers, has_vendor: bool) -> (Class, String) {
     let cc = h.cache_control.clone().unwrap_or_default().to_lowercase();
 
+    // REVALIDATED first: the viewer gets cached content, but the edge made a conditional
+    // request to the origin to confirm it (a 304). That is a light origin touch, not
+    // "origin never saw it", so it must not count as fully absorbed.
+    if h.cf_cache.as_deref().map(|s| s.eq_ignore_ascii_case("revalidated")).unwrap_or(false) {
+        return (Class::Cacheable, "revalidated: cache-backed, but the origin was contacted to confirm it".into());
+    }
+
     let hit = h
         .cf_cache
         .as_deref()
-        .map(|s| matches!(s.to_uppercase().as_str(), "HIT" | "REVALIDATED" | "UPDATING" | "STALE"))
+        .map(|s| matches!(s.to_uppercase().as_str(), "HIT" | "UPDATING" | "STALE"))
         .unwrap_or(false)
         || h.x_cache.as_deref().map(|s| s.to_lowercase().contains("hit")).unwrap_or(false)
         || h.x_cache_status.as_deref().map(|s| s.eq_ignore_ascii_case("hit")).unwrap_or(false)

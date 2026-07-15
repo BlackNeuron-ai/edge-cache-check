@@ -4,15 +4,16 @@ A small self-audit that measures whether the CDN in front of **your** site is
 actually *absorbing* traffic, or quietly passing most of it through to your
 origin. Builds to a single binary.
 
-A CDN (Cloudflare, CloudFront, Fastly, Akamai, a scrubbing centre) only shields
-your origin from a flood to the extent that it answers requests **from its own
-cache**. Every response the edge cannot cache is a response your origin has to
-generate itself. So if your responses are not cacheable, the edge is decoration:
-under a flood of those requests, the origin takes the full load and the CDN you
-are paying for changes nothing.
+A CDN protects you from DDoS in more than one way (network absorption, edge
+filtering, rate limiting), but one layer is quietly yours to get right: **cache
+absorption**. A CDN (Cloudflare, CloudFront, Fastly, Akamai, a scrubbing centre)
+serves what it can from its own cache, and those requests never reach your origin.
+Every response it cannot cache is one your origin has to generate itself. So if
+your responses are not cacheable, that whole slice of a flood is forwarded through,
+and its caching does nothing to spare your origin.
 
-That gap is invisible on a dashboard - the CDN shows green while caching almost
-nothing - which is exactly why it is worth measuring.
+A green availability dashboard will not show this gap - it reports uptime, not what
+your edge is caching - which is exactly why it is worth measuring directly.
 
 ![Requests reaching your origin during a flood, by edge cache hit-ratio](assets/origin-load.png)
 
@@ -66,8 +67,9 @@ whole posture. A few honest limits:
 
 - **Dynamic HTML is often uncacheable, and that is normal.** A logged-in app page
   *should* be `private`. The tool weights your **static assets** as the headline
-  because a volumetric flood is overwhelmingly requests for those, and flags an
-  uncacheable landing page as a note rather than a failure.
+  because they are the repeats an edge can most readily absorb (a real attacker may
+  instead target dynamic or cache-busting paths, which is why absorption is measured
+  alongside rate-limiting and a WAF), and flags an uncacheable landing page as a note.
 - It samples what the landing page links to; it is not a full crawl.
 - A `MISS` on the warmed second fetch can be a genuinely cold object on a large
   multi-PoP edge. `CACHE` is reported separately from `ORIGIN` for that reason.
